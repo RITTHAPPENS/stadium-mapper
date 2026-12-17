@@ -2,11 +2,9 @@
 
 Monatlich aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL) erzeugte Sportplatz-Daten für den
 Poster-Konfigurator auf stadium-mapper.de. Abgedeckt sind Deutschland, Österreich und die Schweiz
-samt Umland (Rechteck 45–56° N, 5–18° O); außerhalb fragt der Konfigurator weiter live Overpass ab.
+(Geofabrik-Länderdateien); außerhalb fragt der Konfigurator weiter live Overpass ab.
 
-- `scripts/fetch_overpass.py` holt alle `leisure=pitch` in 1°-Kacheln von Overpass (mit Wiederholungen und
-  Ausweich-Servern, da Overpass oft überlastet ist). Schlägt eine Kachel endgültig fehl, bricht der Lauf ab
-  und die bisherigen Daten im Shop bleiben bestehen.
+- `scripts/fetch_overpass.py` (Reserve) holt dieselben Daten kachelweise von Overpass, falls Geofabrik einmal nicht geht.
 
 - `scripts/build_pitches.py` baut aus allen `leisure=pitch` je 0,25°-Feld eine JSON-Datei (`data/cells/`)
   und den Index `data/smkp_index.json`.

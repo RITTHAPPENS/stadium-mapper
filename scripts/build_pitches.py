@@ -51,6 +51,7 @@ def main():
 
     cells = collections.defaultdict(list)
     seen = skipped = 0
+    done = set()
     with open(src, encoding='utf-8') as fh:
         for line in fh:
             line = line.strip().lstrip('\x1e')
@@ -59,6 +60,9 @@ def main():
             f = json.loads(line)
             seen += 1
             oid = str(f.get('id', ''))
+            if oid in done:
+                continue
+            done.add(oid)
             if oid in remove:
                 skipped += 1
                 continue

@@ -25,10 +25,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sportplätze von Overpass holen (Deutschland, Österreich, Schweiz und Umland)
+      - name: Werkzeuge installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool aria2
+
+      - name: OSM-Daten Deutschland, Österreich, Schweiz laden (Geofabrik)
         run: |
           mkdir -p work
-          python3 scripts/fetch_overpass.py work/pitches.geojsonseq 45 5 56 18
+          for r in germany austria switzerland; do echo "https://download.geofabrik.de/europe/$r-latest.osm.pbf"; echo "  out=$r.osm.pbf"; done > work/urls.txt
+          aria2c -d work -i work/urls.txt -j 3 -x 4 -s 4 --max-tries=10 --retry-wait=30 --summary-interval=60 --console-log-level=warn --download-result=full
+          ls -la work
+
+      - name: Sportplätze herausfiltern
+        run: |
+          : > work/pitches.geojsonseq
+          for r in germany austria switzerland; do
+            osmium tags-filter work/$r.osm.pbf w/leisure=pitch -o work/$r-p.osm.pbf --overwrite
+            osmium export work/$r-p.osm.pbf -f geojsonseq --add-unique-id=type_id -o work/$r-p.geojsonseq --overwrite
+            cat work/$r-p.geojsonseq >> work/pitches.geojsonseq
+            rm work/$r.osm.pbf
+          done
+          wc -l work/pitches.geojsonseq
 
       - name: Kacheln bauen
         run: python3 scripts/build_pitches.py work/pitches.geojsonseq data "$(date -u +%Y-%m-%d)" scripts/corrections.json
