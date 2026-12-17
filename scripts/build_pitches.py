@@ -25,6 +25,15 @@ def key_part(v):
     return ('m%d' % -n) if n < 0 else str(n)
 
 
+def norm_id(oid):
+    """osmium exportiert geschlossene Wege doppelt: als Fläche (a<2*id>) und als Linie (w<id>).
+    Flächen-IDs auf die OSM-ID zurückführen, damit beim Bauen nur eine Fassung übrig bleibt."""
+    if oid.startswith('a') and oid[1:].isdigit():
+        n = int(oid[1:])
+        return ('w%d' % (n // 2)) if n % 2 == 0 else ('r%d' % (n // 2))
+    return oid
+
+
 def outer_ring(geom):
     t, c = geom.get('type'), geom.get('coordinates')
     if t == 'Polygon':
@@ -59,7 +68,7 @@ def main():
                 continue
             f = json.loads(line)
             seen += 1
-            oid = str(f.get('id', ''))
+            oid = norm_id(str(f.get('id', '')))
             if oid in done:
                 continue
             done.add(oid)
