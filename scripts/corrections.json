@@ -1,0 +1,5 @@
+{
+  "_hinweis": "Manuelle Korrekturen. remove: OSM-IDs, die nie als Platz gezeichnet werden. sport: OSM-ID -> Sportart, die statt des OSM-Werts gilt.",
+  "remove": [],
+  "sport": {}
+}
