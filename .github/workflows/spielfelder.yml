@@ -28,12 +28,23 @@ jobs:
       - name: Werkzeuge installieren
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool aria2
 
-      - name: OSM-Daten Deutschland, Österreich, Schweiz laden (Geofabrik)
+      - name: OSM-Daten Deutschland, Österreich, Schweiz laden (Geofabrik bzw. Spiegel)
         run: |
           mkdir -p work
-          for r in germany austria switzerland; do echo "https://download.geofabrik.de/europe/$r-latest.osm.pbf"; echo "  out=$r.osm.pbf"; done > work/urls.txt
-          aria2c -d work -i work/urls.txt -j 3 -x 4 -s 4 --max-tries=10 --retry-wait=30 --summary-interval=60 --console-log-level=warn --download-result=full
-          ls -la work
+          for r in germany austria switzerland; do
+            ok=
+            for base in https://ftp5.gwdg.de/pub/misc/openstreetmap/download.geofabrik.de/europe \
+                        https://download.geofabrik.de/europe \
+                        https://download.openstreetmap.fr/extracts/europe; do
+              echo "Lade $r von $base"
+              if curl -fL --retry 3 --retry-delay 20 --speed-limit 200000 --speed-time 120 -o work/$r.osm.pbf "$base/$r-latest.osm.pbf" --progress-bar 2>&1 | tr '\r' '\n' | awk 'NR%400==0'; then
+                if [ -s work/$r.osm.pbf ] && osmium fileinfo work/$r.osm.pbf > /dev/null; then ok=1; break; fi
+              fi
+              echo "… fehlgeschlagen"
+            done
+            [ -n "$ok" ] || { echo "Kein Server lieferte $r"; exit 1; }
+            ls -la work/$r.osm.pbf
+          done
 
       - name: Sportplätze herausfiltern
         run: |
