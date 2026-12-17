@@ -3,7 +3,8 @@
 
 Neue Dateien werden mit fileCreate angelegt, vorhandene mit fileUpdate ersetzt
 (gleicher Dateiname, gleiche URL). Braucht SHOPIFY_SHOP (z. B. create-your-map-de.myshopify.com)
-und SHOPIFY_TOKEN (Admin-API-Token mit read_files/write_files).
+sowie SHOPIFY_CLIENT_ID und SHOPIFY_CLIENT_SECRET einer Dev-Dashboard-App mit read_files/write_files,
+die im Shop installiert ist. Der Zugriffstoken (24 h gültig) wird per Client-Credentials-Grant geholt.
 
 Aufruf: upload_shopify.py <datei> [<datei> ...]
 """
@@ -11,11 +12,26 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 SHOP = os.environ['SHOPIFY_SHOP']
-TOKEN = os.environ['SHOPIFY_TOKEN']
 API = 'https://%s/admin/api/2025-10/graphql.json' % SHOP
+
+
+def get_token():
+    body = urllib.parse.urlencode({'grant_type': 'client_credentials',
+                                   'client_id': os.environ['SHOPIFY_CLIENT_ID'],
+                                   'client_secret': os.environ['SHOPIFY_CLIENT_SECRET']}).encode()
+    req = urllib.request.Request('https://%s/admin/oauth/access_token' % SHOP, data=body,
+                                 headers={'Content-Type': 'application/x-www-form-urlencoded'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        res = json.load(r)
+    print('Token erhalten, Rechte: %s' % res.get('scope'))
+    return res['access_token']
+
+
+TOKEN = get_token()
 BATCH = 25
 
 

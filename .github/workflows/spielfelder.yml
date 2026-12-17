@@ -14,31 +14,21 @@ permissions:
 
 concurrency:
   group: spielfelder
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       SHOPIFY_SHOP: create-your-map-de.myshopify.com
     steps:
       - uses: actions/checkout@v4
 
-      - name: osmium installieren
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-
-      - name: OSM-Daten Deutschland, Österreich, Schweiz laden (Geofabrik)
+      - name: Sportplätze von Overpass holen (Deutschland, Österreich, Schweiz und Umland)
         run: |
           mkdir -p work
-          curl -sSfL --retry 5 --retry-delay 30 -o work/dach.osm.pbf https://download.geofabrik.de/europe/dach-latest.osm.pbf
-          osmium fileinfo -e work/dach.osm.pbf | grep -E "Timestamp|Number of ways" || true
-
-      - name: Sportplätze herausfiltern
-        run: |
-          osmium tags-filter work/dach.osm.pbf nwr/leisure=pitch -o work/pitches.osm.pbf --overwrite
-          osmium export work/pitches.osm.pbf -f geojsonseq --add-unique-id=type_id -o work/pitches.geojsonseq --overwrite
-          rm work/dach.osm.pbf
+          python3 scripts/fetch_overpass.py work/pitches.geojsonseq 45 5 56 18
 
       - name: Kacheln bauen
         run: python3 scripts/build_pitches.py work/pitches.geojsonseq data "$(date -u +%Y-%m-%d)" scripts/corrections.json
@@ -54,9 +44,10 @@ jobs:
       - name: In Shopify hochladen
         if: steps.diff.outputs.count != '0'
         env:
-          SHOPIFY_TOKEN: ${{ secrets.SHOPIFY_TOKEN }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
         run: |
-          if [ -z "$SHOPIFY_TOKEN" ]; then echo "Kein SHOPIFY_TOKEN hinterlegt: Upload übersprungen"; exit 0; fi
+          if [ -z "$SHOPIFY_CLIENT_SECRET" ]; then echo "Keine Shopify-Zugangsdaten hinterlegt: Upload übersprungen"; exit 0; fi
           # Kacheln zuerst, Index zuletzt (er nennt die vorhandenen Kacheln)
           grep -v 'smkp_index.json' work/changed.txt | xargs -r python3 scripts/upload_shopify.py
           grep 'smkp_index.json' work/changed.txt | xargs -r python3 scripts/upload_shopify.py
